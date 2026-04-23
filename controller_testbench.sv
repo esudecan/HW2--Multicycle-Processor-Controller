@@ -2,7 +2,6 @@
 // Josh Brake
 // jbrake@hmc.edu
 // 4/15/2020
-// Modified: X-bit aware comparison added
  
 module testbench();
   logic        clk;
@@ -25,49 +24,39 @@ module testbench();
   
   logic [15:0] actual, expected;
  
- 
-  // instantiate device to be tested
   controller dut(clk, reset, op, funct3, funct7b5, Zero,
                  ImmSrc, ALUSrcA, ALUSrcB, ResultSrc, AdrSrc, ALUControl, IRWrite, PCWrite, RegWrite, MemWrite);
-  
-  // generate clock
+
   always 
     begin
       clk = 1; #5; clk = 0; #5;
     end
- 
-  // at start of test, load vectors
-  // and pulse reset
+
   initial
     begin
       $readmemb("controller.tv", testvectors);
       vectornum = 0; errors = 0;
       reset = 1; #22; reset = 0;
     end
-	 
-  // apply test vectors on rising edge of clk
+
   always @(posedge clk)
     begin
       #1; {op, funct3, funct7b5, Zero, expected} = testvectors[vectornum];
     end
  
-  // check results on falling edge of clk
   always @(negedge clk)
-    if (~reset) begin // skip cycles during reset
+    if (~reset) begin 
       actual = {ImmSrc, ALUSrcA, ALUSrcB, ResultSrc, AdrSrc, ALUControl, IRWrite, PCWrite, RegWrite, MemWrite};
-      
-      // Build a bitmask: for each bit, 0 if expected is X, 1 if expected is 0 or 1
-      // We compare only the non-X bits
+  
       begin
         logic [15:0] xmask;
         integer i;
         for (i = 0; i < 16; i = i + 1)
           xmask[i] = (expected[i] === 1'bx) ? 1'b0 : 1'b1;
         
-        if ((actual & xmask) !== (expected & xmask)) begin  // check result (X bits ignored)
+        if ((actual & xmask) !== (expected & xmask)) begin  
           $display("Error on vector %d: inputs: op = %h funct3 = %h funct7b5 = %h; outputs = %h (%h expected)", 
 			        vectornum, op, funct3, funct7b5, actual, expected); 
-  	      // provide some detailed errors to help debug
   	      if (expected[15:14] !== 2'bx)
             if (ImmSrc !== expected[15:14])   $display("   ImmSrc = %b.  Expected %b", ImmSrc, expected[15:14]);
           if (ALUSrcA !== expected[13:12])    $display("   ALUSrcA = %b.  Expected %b", ALUSrcA, expected[13:12]);
